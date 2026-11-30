@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MY TRAINING</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101210;color:white;font-family:Arial,sans-serif;margin:0;padding:16px 16px 100px}
+h1,h2,h3{margin:12px 0}
+h1, strong{color:#b4ed54}
+small{color:#aaa}
+.card{background:#202420;padding:16px;border-radius:16px;margin:12px 0}
+button,input,select{font-size:16px;border-radius:9px;padding:12px;border:0}
+button{background:#b4ed54;color:#101210;font-weight:bold;cursor:pointer;margin:4px 0}
+input,select{background:#303630;color:white;max-width:100%}
+input[type=number]{width:85px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#202420;display:flex;justify-content:space-around;padding:10px 4px 25px}
+nav button{background:transparent;color:#b4ed54;font-size:12px;padding:8px}
+.line{display:flex;align-items:center;gap:8px;margin:10px 0}
+.full{width:100%}
+.big{font-size:30px;color:#b4ed54;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>MY TRAINING</h1>
+<small>DISCIPLINE • FORCE • PROGRESSION</small>
+<main id="app"></main>
+<nav>
+<button onclick="show('home')">🏠<br>Accueil</button>
+<button onclick="show('sport')">💪<br>Séances</button>
+<button onclick="show('food')">🍽️<br>Nutrition</button>
+<button onclick="show('stats')">📈<br>Stats</button>
+<button onclick="show('profile')">👤<br>Profil</button>
+</nav>
+<script>
+const programs={
+"Pecs + Triceps + Abdos":[
+["Développé couché haltères",[30,32,32],[10,10,10],150,2],
+["Développé incliné machine",[50,55,60],[12,10,10],120,1],
+["Écarté machine",[65,65,72.5],[12,12,10],90,1],
+["Triceps poulie haute",[21.25,21.25,25],[12,12,10],90,1],
+["Triceps poulie basse",[15,17.5,17.5],[12,12,12],90,1],
+["Abdos machine",[40,40,40],[20,20,20],60,1]
+],
+"Dos + Biceps":[
+["Tirage vertical",[0,0,0],[10,10,10],120,1],
+["Rowing poulie basse",[0,0,0],[10,10,10],120,1],
+["Curl haltères",[0,0,0],[12,12,12],90,2]
+],
+"Jambes":[
+["Presse à cuisses",[0,0,0],[10,10,10],150,1],
+["Leg curl",[0,0,0],[12,12,12],90,1],
+["Leg extension",[0,0,0],[12,12,12],90,1],
+["Mollets",[0,0,0],[15,15,15],60,1]
+],
+"Épaules + Abdos":[
+["Développé épaules",[0,0,0],[10,10,10],120,2],
+["Élévations latérales",[0,0,0],[15,15,15],90,2],
+["Oiseau machine",[0,0,0],[15,15,15],90,1],
+["Abdos machine",[40,40,40],[20,20,20],60,1]
+]
+};
+let data=JSON.parse(localStorage.getItem("mytraining")||"null")||{weight:75,goal:70,history:[],food:[],water:{},weights:[]};
+let app=document.getElementById("app");
+let current=null,timer=null;
+const day=()=>new Date().toLocaleDateString("fr-FR");
+function save(){localStorage.setItem("mytraining",JSON.stringify(data))}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function totals(){
+let f=data.food.filter(x=>x.date===day());
+return ["kcal","p","c","l"].map(k=>f.reduce((a,x)=>a+Number(x[k]),0))
+}
+function show(page){
+if(page==="home"){
+let t=totals();
+app.innerHTML=`<div class="card"><small>POIDS ACTUEL</small><div class="big">${data.weight} kg</div>Objectif : ${data.goal} kg</div>
+<div class="card"><h3>Aujourd'hui</h3>${t[0]} kcal • ${t[1]} g protéines<br>💧 ${data.water[day()]||0} ml</div>
+<div class="card"><h3>Musculation</h3>${data.history.length} séances enregistrées<br><button class="full" onclick="show('sport')">Commencer une séance</button></div>`;
+}
+if(page==="sport"){
+app.innerHTML="<h2>Mes programmes</h2>"+Object.keys(programs).map((p,i)=>`<div class="card"><h3>${p}</h3><button class="full" onclick="start(${i})">Commencer</button></div>`).join("");
+if(current)app.innerHTML+=`<button onclick="renderWorkout()">Reprendre la séance en cours</button>`;
+}
+if(page==="food"){
+let t=totals();
+app.innerHTML=`<h2>Nutrition</h2><div class="card"><div class="big">${t[0]} kcal</div>Protéines : ${t[1]} g<br>Glucides : ${t[2]} g<br>Lipides : ${t[3]} g</div>
+<div class="card"><h3>Ajouter un aliment</h3>
+<input class="full" id="meal" placeholder="Nom de l'aliment">
+<div class="line"><input id="kcal" type="number" placeholder="Kcal"><input id="p" type="number" placeholder="Prot. g"></div>
+<div class="line"><input id="c" type="number" placeholder="Gluc. g"><input id="l" type="number" placeholder="Lip. g"></div>
+<button onclick="addFood()">Enregistrer</button></div>
+<div class="card"><h3>Hydratation</h3><div class="big">${data.water[day()]||0} ml</div><button onclick="water(250)">+250 ml</button> <button onclick="water(500)">+500 ml</button></div>
+<div class="card"><h3>Repas du jour</h3>${data.food.filter(x=>x.date===day()).map(x=>`<p>${safe(x.name)} : ${x.kcal} kcal</p>`).join("")}</div>`;
+}
+if(page==="stats"){
+let records={};
+data.history.forEach(h=>h.exercises.forEach(e=>e.sets.filter(s=>s.done).forEach(s=>{if(!records[e.name]||s.kg>records[e.name].kg||(s.kg===records[e.name].kg&&s.reps>records[e.name].reps))records[e.name]=s})));
+app.innerHTML=`<h2>Progression</h2><div class="card"><h3>Records personnels</h3>${Object.entries(records).map(([n,s])=>`<p>${safe(n)}<br><strong>${s.kg} kg × ${s.reps}</strong></p>`).join("")||"Aucun record enregistré"}</div>
+<div class="card"><h3>Historique</h3>${data.history.slice().reverse().map(h=>`<p>${h.date} — ${safe(h.name)}<br><strong>${h.volume.toLocaleString("fr-FR")} kg</strong></p>`).join("")||"Aucune séance"}</div>
+<div class="card"><h3>Évolution du poids</h3>${data.weights.map(w=>`<p>${w.date} : ${w.weight} kg</p>`).join("")}</div>`;
+}
+if(page==="profile"){
+app.innerHTML=`<h2>Mon profil</h2><div class="card">Poids actuel<br><input id="weight" type="number" step="0.1" value="${data.weight}"><br><br>Objectif<br><input id="goal" type="number" step="0.1" value="${data.goal}"><br><button onclick="updateWeight()">Enregistrer</button></div>
+<div class="card"><h3>Sauvegarde</h3><button onclick="backup()">Exporter mes données</button><p>Restaurer une sauvegarde :</p><input type="file" accept=".json" onchange="restore(this)"></div>`;
+}
+}
+function start(i){
+if(current&&!confirm("Remplacer la séance en cours ?"))return;
+let name=Object.keys(programs)[i];
+current={name,exercises:programs[name].map(e=>{
+let previous=data.history.slice().reverse().flatMap(h=>h.exercises).find(x=>x.name===e[0]);
+return {name:e[0],rest:e[3],factor:e[4],sets:e[1].map((kg,j)=>({kg:previous?.sets[j]?.kg??kg,reps:previous?.sets[j]?.reps??e[2][j],done:false}))}
+})};
+renderWorkout()
+}
+function renderWorkout(){
+app.innerHTML=`<h2>${current.name}</h2><div class="card"><small>RÉCUPÉRATION</small><div class="big" id="clock">--:--</div><button onclick="clearInterval(timer);document.getElementById('clock').textContent='--:--'">Arrêter</button></div>`+
+current.exercises.map((e,i)=>`<div class="card"><h3>${e.name}</h3><small>Repos : ${e.rest} secondes ${e.factor===2?" • kg par haltère":""}</small>${e.sets.map((s,j)=>`<div class="line"><span>${j+1}</span><input type="number" min="0" step="0.25" value="${s.kg}" onchange="edit(${i},${j},'kg',this.value)"><input type="number" min="0" value="${s.reps}" onchange="edit(${i},${j},'reps',this.value)"><input type="checkbox" ${s.done?"checked":""} onchange="validate(${i},${j},this.checked)"></div>`).join("")}<small>Charge (kg) • Répétitions • Validée</small></div>`).join("")+
+`<button class="full" onclick="finish()">Terminer la séance</button>`;
+}
+function edit(i,j,k,v){current.exercises[i].sets[j][k]=Math.max(0,Number(v)||0)}
+function validate(i,j,v){
+current.exercises[i].sets[j].done=v;
+if(v)rest(current.exercises[i].rest)
+}
+function rest(seconds){
+clearInterval(timer);
+let end=Date.now()+seconds*1000;
+function tick(){
+let s=Math.max(0,Math.ceil((end-Date.now())/1000));
+let el=document.getElementById("clock");
+if(el)el.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+if(!s){clearInterval(timer);if(el)el.textContent="C'est reparti !"}
+}
+tick();timer=setInterval(tick,250)
+}
+function finish(){
+let sets=current.exercises.flatMap(e=>e.sets);
+if(!sets.some(s=>s.done)){alert("Valide au moins une série");return}
+if(sets.some(s=>!s.done)&&!confirm("Terminer malgré les séries non validées ?"))return;
+let volume=current.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(s.done?s.kg*s.reps*e.factor:0),0),0);
+data.history.push({...current,date:day(),volume});
+save();current=null;clearInterval(timer);
+alert("Séance enregistrée ! Tonnage : "+volume+" kg");show("stats")
+}
+function addFood(){
+let name=document.getElementById("meal").value.trim();
+if(!name)return;
+let f={name,date:day()};
+["kcal","p","c","l"].forEach(k=>f[k]=Math.max(0,Number(document.getElementById(k).value)||0));
+data.food.push(f);save();show("food")
+}
+function water(n){data.water[day()]=(data.water[day()]||0)+n;save();show("food")}
+function updateWeight(){
+let w=Number(document.getElementById("weight").value),g=Number(document.getElementById("goal").value);
+if(w<=0||g<=0)return;
+data.weight=w;data.goal=g;data.weights.push({date:day(),weight:w});save();show("home")
+}
+function backup(){
+let a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+a.download="my-training-backup.json";a.click()
+}
+async function restore(input){
+try{
+let d=JSON.parse(await input.files[0].text());
+if(!Array.isArray(d.history)||!Array.isArray(d.food)||!Array.isArray(d.weights)||!d.water||!Number.isFinite(d.weight)||!Number.isFinite(d.goal))throw Error();
+if(confirm("Remplacer les données actuelles ?")){data=d;save();show("home")}
+}catch(e){alert("Sauvegarde invalide")}
+}
+show("home");
+</script>
+</body>
+</html>
