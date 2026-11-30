@@ -1,177 +1,20 @@
-
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>MY TRAINING</title>
-<style>
-*{box-sizing:border-box}
-body{background:#101210;color:white;font-family:Arial,sans-serif;margin:0;padding:16px 16px 100px}
-h1,h2,h3{margin:12px 0}
-h1, strong{color:#b4ed54}
-small{color:#aaa}
-.card{background:#202420;padding:16px;border-radius:16px;margin:12px 0}
-button,input,select{font-size:16px;border-radius:9px;padding:12px;border:0}
-button{background:#b4ed54;color:#101210;font-weight:bold;cursor:pointer;margin:4px 0}
-input,select{background:#303630;color:white;max-width:100%}
-input[type=number]{width:85px}
-nav{position:fixed;bottom:0;left:0;right:0;background:#202420;display:flex;justify-content:space-around;padding:10px 4px 25px}
-nav button{background:transparent;color:#b4ed54;font-size:12px;padding:8px}
-.line{display:flex;align-items:center;gap:8px;margin:10px 0}
-.full{width:100%}
-.big{font-size:30px;color:#b4ed54;font-weight:bold}
-</style>
-</head>
-<body>
-<h1>MY TRAINING</h1>
-<small>DISCIPLINE • FORCE • PROGRESSION</small>
-<main id="app"></main>
-<nav>
-<button onclick="show('home')">🏠<br>Accueil</button>
-<button onclick="show('sport')">💪<br>Séances</button>
-<button onclick="show('food')">🍽️<br>Nutrition</button>
-<button onclick="show('stats')">📈<br>Stats</button>
-<button onclick="show('profile')">👤<br>Profil</button>
-</nav>
-<script>
-const programs={
-"Pecs + Triceps + Abdos":[
-["Développé couché haltères",[30,32,32],[10,10,10],150,2],
-["Développé incliné machine",[50,55,60],[12,10,10],120,1],
-["Écarté machine",[65,65,72.5],[12,12,10],90,1],
-["Triceps poulie haute",[21.25,21.25,25],[12,12,10],90,1],
-["Triceps poulie basse",[15,17.5,17.5],[12,12,12],90,1],
-["Abdos machine",[40,40,40],[20,20,20],60,1]
-],
-"Dos + Biceps":[
-["Tirage vertical",[0,0,0],[10,10,10],120,1],
-["Rowing poulie basse",[0,0,0],[10,10,10],120,1],
-["Curl haltères",[0,0,0],[12,12,12],90,2]
-],
-"Jambes":[
-["Presse à cuisses",[0,0,0],[10,10,10],150,1],
-["Leg curl",[0,0,0],[12,12,12],90,1],
-["Leg extension",[0,0,0],[12,12,12],90,1],
-["Mollets",[0,0,0],[15,15,15],60,1]
-],
-"Épaules + Abdos":[
-["Développé épaules",[0,0,0],[10,10,10],120,2],
-["Élévations latérales",[0,0,0],[15,15,15],90,2],
-["Oiseau machine",[0,0,0],[15,15,15],90,1],
-["Abdos machine",[40,40,40],[20,20,20],60,1]
-]
-};
-let data=JSON.parse(localStorage.getItem("mytraining")||"null")||{weight:75,goal:70,history:[],food:[],water:{},weights:[]};
-let app=document.getElementById("app");
-let current=null,timer=null;
-const day=()=>new Date().toLocaleDateString("fr-FR");
-function save(){localStorage.setItem("mytraining",JSON.stringify(data))}
-function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function totals(){
-let f=data.food.filter(x=>x.date===day());
-return ["kcal","p","c","l"].map(k=>f.reduce((a,x)=>a+Number(x[k]),0))
-}
-function show(page){
-if(page==="home"){
-let t=totals();
-app.innerHTML=`<div class="card"><small>POIDS ACTUEL</small><div class="big">${data.weight} kg</div>Objectif : ${data.goal} kg</div>
-<div class="card"><h3>Aujourd'hui</h3>${t[0]} kcal • ${t[1]} g protéines<br>💧 ${data.water[day()]||0} ml</div>
-<div class="card"><h3>Musculation</h3>${data.history.length} séances enregistrées<br><button class="full" onclick="show('sport')">Commencer une séance</button></div>`;
-}
-if(page==="sport"){
-app.innerHTML="<h2>Mes programmes</h2>"+Object.keys(programs).map((p,i)=>`<div class="card"><h3>${p}</h3><button class="full" onclick="start(${i})">Commencer</button></div>`).join("");
-if(current)app.innerHTML+=`<button onclick="renderWorkout()">Reprendre la séance en cours</button>`;
-}
-if(page==="food"){
-let t=totals();
-app.innerHTML=`<h2>Nutrition</h2><div class="card"><div class="big">${t[0]} kcal</div>Protéines : ${t[1]} g<br>Glucides : ${t[2]} g<br>Lipides : ${t[3]} g</div>
-<div class="card"><h3>Ajouter un aliment</h3>
-<input class="full" id="meal" placeholder="Nom de l'aliment">
-<div class="line"><input id="kcal" type="number" placeholder="Kcal"><input id="p" type="number" placeholder="Prot. g"></div>
-<div class="line"><input id="c" type="number" placeholder="Gluc. g"><input id="l" type="number" placeholder="Lip. g"></div>
-<button onclick="addFood()">Enregistrer</button></div>
-<div class="card"><h3>Hydratation</h3><div class="big">${data.water[day()]||0} ml</div><button onclick="water(250)">+250 ml</button> <button onclick="water(500)">+500 ml</button></div>
-<div class="card"><h3>Repas du jour</h3>${data.food.filter(x=>x.date===day()).map(x=>`<p>${safe(x.name)} : ${x.kcal} kcal</p>`).join("")}</div>`;
-}
-if(page==="stats"){
-let records={};
-data.history.forEach(h=>h.exercises.forEach(e=>e.sets.filter(s=>s.done).forEach(s=>{if(!records[e.name]||s.kg>records[e.name].kg||(s.kg===records[e.name].kg&&s.reps>records[e.name].reps))records[e.name]=s})));
-app.innerHTML=`<h2>Progression</h2><div class="card"><h3>Records personnels</h3>${Object.entries(records).map(([n,s])=>`<p>${safe(n)}<br><strong>${s.kg} kg × ${s.reps}</strong></p>`).join("")||"Aucun record enregistré"}</div>
-<div class="card"><h3>Historique</h3>${data.history.slice().reverse().map(h=>`<p>${h.date} — ${safe(h.name)}<br><strong>${h.volume.toLocaleString("fr-FR")} kg</strong></p>`).join("")||"Aucune séance"}</div>
-<div class="card"><h3>Évolution du poids</h3>${data.weights.map(w=>`<p>${w.date} : ${w.weight} kg</p>`).join("")}</div>`;
-}
-if(page==="profile"){
-app.innerHTML=`<h2>Mon profil</h2><div class="card">Poids actuel<br><input id="weight" type="number" step="0.1" value="${data.weight}"><br><br>Objectif<br><input id="goal" type="number" step="0.1" value="${data.goal}"><br><button onclick="updateWeight()">Enregistrer</button></div>
-<div class="card"><h3>Sauvegarde</h3><button onclick="backup()">Exporter mes données</button><p>Restaurer une sauvegarde :</p><input type="file" accept=".json" onchange="restore(this)"></div>`;
-}
-}
-function start(i){
-if(current&&!confirm("Remplacer la séance en cours ?"))return;
-let name=Object.keys(programs)[i];
-current={name,exercises:programs[name].map(e=>{
-let previous=data.history.slice().reverse().flatMap(h=>h.exercises).find(x=>x.name===e[0]);
-return {name:e[0],rest:e[3],factor:e[4],sets:e[1].map((kg,j)=>({kg:previous?.sets[j]?.kg??kg,reps:previous?.sets[j]?.reps??e[2][j],done:false}))}
-})};
-renderWorkout()
-}
-function renderWorkout(){
-app.innerHTML=`<h2>${current.name}</h2><div class="card"><small>RÉCUPÉRATION</small><div class="big" id="clock">--:--</div><button onclick="clearInterval(timer);document.getElementById('clock').textContent='--:--'">Arrêter</button></div>`+
-current.exercises.map((e,i)=>`<div class="card"><h3>${e.name}</h3><small>Repos : ${e.rest} secondes ${e.factor===2?" • kg par haltère":""}</small>${e.sets.map((s,j)=>`<div class="line"><span>${j+1}</span><input type="number" min="0" step="0.25" value="${s.kg}" onchange="edit(${i},${j},'kg',this.value)"><input type="number" min="0" value="${s.reps}" onchange="edit(${i},${j},'reps',this.value)"><input type="checkbox" ${s.done?"checked":""} onchange="validate(${i},${j},this.checked)"></div>`).join("")}<small>Charge (kg) • Répétitions • Validée</small></div>`).join("")+
-`<button class="full" onclick="finish()">Terminer la séance</button>`;
-}
-function edit(i,j,k,v){current.exercises[i].sets[j][k]=Math.max(0,Number(v)||0)}
-function validate(i,j,v){
-current.exercises[i].sets[j].done=v;
-if(v)rest(current.exercises[i].rest)
-}
-function rest(seconds){
-clearInterval(timer);
-let end=Date.now()+seconds*1000;
-function tick(){
-let s=Math.max(0,Math.ceil((end-Date.now())/1000));
-let el=document.getElementById("clock");
-if(el)el.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-if(!s){clearInterval(timer);if(el)el.textContent="C'est reparti !"}
-}
-tick();timer=setInterval(tick,250)
-}
-function finish(){
-let sets=current.exercises.flatMap(e=>e.sets);
-if(!sets.some(s=>s.done)){alert("Valide au moins une série");return}
-if(sets.some(s=>!s.done)&&!confirm("Terminer malgré les séries non validées ?"))return;
-let volume=current.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(s.done?s.kg*s.reps*e.factor:0),0),0);
-data.history.push({...current,date:day(),volume});
-save();current=null;clearInterval(timer);
-alert("Séance enregistrée ! Tonnage : "+volume+" kg");show("stats")
-}
-function addFood(){
-let name=document.getElementById("meal").value.trim();
-if(!name)return;
-let f={name,date:day()};
-["kcal","p","c","l"].forEach(k=>f[k]=Math.max(0,Number(document.getElementById(k).value)||0));
-data.food.push(f);save();show("food")
-}
-function water(n){data.water[day()]=(data.water[day()]||0)+n;save();show("food")}
-function updateWeight(){
-let w=Number(document.getElementById("weight").value),g=Number(document.getElementById("goal").value);
-if(w<=0||g<=0)return;
-data.weight=w;data.goal=g;data.weights.push({date:day(),weight:w});save();show("home")
-}
-function backup(){
-let a=document.createElement("a");
-a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
-a.download="my-training-backup.json";a.click()
-}
-async function restore(input){
-try{
-let d=JSON.parse(await input.files[0].text());
-if(!Array.isArray(d.history)||!Array.isArray(d.food)||!Array.isArray(d.weights)||!d.water||!Number.isFinite(d.weight)||!Number.isFinite(d.goal))throw Error();
-if(confirm("Remplacer les données actuelles ?")){data=d;save();show("home")}
-}catch(e){alert("Sauvegarde invalide")}
-}
-show("home");
-</script>
-</body>
-</html>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#101310"><title>MY TRAINING V2</title><style>
+*{box-sizing:border-box}body{margin:0;background:#101310;color:#f5f5f5;font:16px system-ui;padding:20px 14px 110px}main,header{max-width:760px;margin:auto}h1{color:#b4ed54;font-size:26px}h2{font-size:21px}h3{font-size:17px}small,.muted{color:#aab3aa}section{background:#202620;border-radius:16px;padding:15px;margin:12px 0}button,input,select{font:inherit;border:0;border-radius:9px;padding:11px;color:white;background:#343c34;max-width:100%}button{cursor:pointer;background:#b4ed54;color:#101310;font-weight:700;margin:3px}button.alt{background:#343c34;color:white}input,select{width:100%;margin:5px 0}label{display:block;color:#bfc8bf;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{background:#2b332b;padding:12px;border-radius:12px}.big{font-size:25px;font-weight:bold;color:#b4ed54}.line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.line>*{flex:1;min-width:0}nav{position:fixed;bottom:0;left:0;right:0;background:#202620;display:flex;justify-content:center;flex-wrap:wrap;padding:6px 3px calc(6px + env(safe-area-inset-bottom));z-index:5}nav button{font-size:12px;padding:8px;margin:2px}.bar{height:9px;background:#3a443a;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#b4ed54}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.cal button{padding:9px 0;margin:0;font-size:13px}.cal .empty{background:transparent}.done{opacity:.65}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:7px 3px;border-bottom:1px solid #414941}.danger{color:#ffb5a5}#clock{position:sticky;top:0;background:#101310;padding:8px;z-index:2}a{color:#b4ed54}</style></head><body><header><h1>MY TRAINING <small>V2</small></h1></header><main id="app"></main><nav id="nav"></nav><script>
+const defaults={weight:75,goal:70,age:25,height:179,weekly:5,min:3,stepGoal:10000,waterGoal:2.5,kcalGoal:2200,proteinGoal:150,history:[],food:[],water:{},steps:{},weights:[],programs:[{name:'Pecs + Triceps + Abdos',ex:[['Développé couché haltères',[30,32,32],[10,10,10],150,2],['Développé incliné machine',[50,55,60],[12,10,10],120,1],['Écarté machine',[65,65,72.5],[12,12,10],90,1],['Triceps poulie haute',[21.25,21.25,25],[12,12,10],90,1],['Triceps poulie basse',[15,17.5,17.5],[12,12,12],90,1],['Abdos machine',[40,40,40],[20,20,20],60,1]]},{name:'Dos + Biceps',ex:[['Tirage vertical',[0,0,0],[10,10,10],120,1],['Rowing poulie basse',[0,0,0],[10,10,10],120,1],['Curl haltères',[0,0,0],[12,12,12],90,2]]},{name:'Jambes',ex:[['Presse à cuisses',[0,0,0],[10,10,10],150,1],['Leg curl',[0,0,0],[12,12,12],90,1],['Leg extension',[0,0,0],[12,12,12],90,1],['Mollets',[0,0,0],[15,15,15],60,1]]},{name:'Épaules + Abdos',ex:[['Développé épaules',[0,0,0],[10,10,10],120,2],['Élévations latérales',[0,0,0],[15,15,15],90,2],['Oiseau machine',[0,0,0],[15,15,15],90,1],['Abdos machine',[40,40,40],[20,20,20],60,1]]}]};
+let d;try{d={...structuredClone(defaults),...JSON.parse(localStorage.getItem('mytraining-v2')||'{}')}}catch{d=structuredClone(defaults)};let page='Accueil',edit=null,month=new Date(),selected=today(),exerciseFilter='';const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=x=>Math.max(0,Number(x)||0),fmt=x=>Math.round(x).toLocaleString('fr-FR');function dateKey(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}function today(){return dateKey(new Date())}function shift(k,n){let x=new Date(k+'T12:00:00');x.setDate(x.getDate()+n);return dateKey(x)}function monday(k){let x=new Date(k+'T12:00:00');return shift(k,-((x.getDay()+6)%7))}function save(){try{localStorage.setItem('mytraining-v2',JSON.stringify(d))}catch{alert('Sauvegarde locale impossible : exporte tes données.')}}function go(p){page=p;render()}function btn(t,js,alt=false){return `<button class="${alt?'alt':''}" onclick="${js}">${esc(t)}</button>`}function field(id,label,value='',type='number',extra=''){return `<label>${label}<input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`}function val(id){return $(id).value}function tile(t,v){return `<div class="tile"><small>${t}</small><div class="big">${v}</div></div>`}function bar(v,g){return `<div class="bar"><i style="width:${Math.min(100,100*v/(g||1))}%"></i></div>`}function days(k){return new Set(d.history.filter(h=>h.date>=k&&h.date<=shift(k,6)).map(h=>h.date)).size}function streak(){let k=monday(today()),n=0;if(days(k)>=d.min)n++;k=shift(k,-7);while(days(k)>=d.min&&n<1000){n++;k=shift(k,-7)}return n}function kcal(met,min){return Math.round(Math.max(0,met-1)*3.5*d.weight/200*min)}function duration(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}function totals(k){return d.food.filter(f=>f.date===k).reduce((a,f)=>({k:a.k+f.k,p:a.p+f.p,c:a.c+f.c,l:a.l+f.l}),{k:0,p:0,c:0,l:0})}function history(k){return d.history.filter(h=>h.date===k).map(h=>`<section><b>${esc(h.name)}</b><p>${fmt(h.minutes)} min · ${fmt(h.kcal)} kcal actives ${h.volume?' · '+fmt(h.volume)+' kg':''}</p>${(h.ex||[]).map(e=>`<small>${esc(e.name)} : ${e.sets.filter(s=>s.done).map(s=>`${s.kg} kg × ${s.reps}`).join(' / ')}</small><br>`).join('')}${h.details?`<small>${esc(h.details)}</small>`:''}${btn('Supprimer',`removeHistory(${d.history.indexOf(h)})`,true)}</section>`).join('')||'<p class="muted">Aucune activité.</p>'}function removeHistory(i){if(confirm('Supprimer cette activité ?')){d.history.splice(i,1);save();render()}}
+function render(){ $('nav').innerHTML=['Accueil','Muscu','Cardio','Calendrier','Stats','Nutrition','Profil'].map(p=>btn(p,`go('${p}')`,p!==page)).join('');let k=today(),t=totals(k),h=d.history.filter(x=>x.date===k),steps=d.steps[k]||0,w=d.water[k]||0;let html='';if(page==='Accueil'){html=`<section><h2>🔥 ${streak()} semaine(s) de série</h2>${days(monday(k))}/${d.weekly} jours cette semaine ${bar(days(monday(k)),d.weekly)}<p>${days(monday(k))>=d.min?'Série protégée':'Minimum '+d.min+' jours pour protéger ta série'}</p></section><div class="grid">${tile('Calories consommées',fmt(t.k))}${tile('Calories sportives',fmt(h.reduce((a,x)=>a+x.kcal,0)))}${tile('Protéines',fmt(t.p)+' g')}${tile('Poids',d.weight+' kg')}${tile('Hydratation',w.toFixed(2)+' L')}${tile('Sport',fmt(h.reduce((a,x)=>a+x.minutes,0))+' min')}</div><section><h2>Pas du jour</h2><div class="big">${fmt(steps)} / ${fmt(d.stepGoal)}</div>${bar(steps,d.stepGoal)}${field('step','Nombre de pas',steps)}${btn('Enregistrer','setSteps()')}<small>Distance indicative : ${(steps*.00074).toFixed(2)} km. Pas non ajoutés aux calories sportives.</small></section>${d.current?btn('Reprendre ma séance',"go('Séance')"):''}<h2>Aujourd’hui</h2>${history(k)}`}
+if(page==='Muscu'){html=`<h2>Mes programmes</h2>${d.current?btn('Reprendre la séance',"go('Séance')"):''}${d.programs.map((p,i)=>`<section><h3>${esc(p.name)}</h3><small>${p.ex.length} exercices</small><div>${btn('Démarrer',`start(${i})`)}${btn('Modifier',`openEdit(${i})`,true)}${btn('Dupliquer',`duplicate(${i})`,true)}</div></section>`).join('')}${btn('+ Programme','openEdit(-1)')}`}
+if(page==='Éditeur'){html=`<h2>Modifier le programme</h2>${field('pn','Nom',edit.name,'text','oninput="edit.name=this.value"')}${edit.ex.map((e,i)=>`<section>${field('en'+i,'Exercice',e[0],'text',`oninput="edit.ex[${i}][0]=this.value"`)}<div class="grid">${field('r'+i,'Repos (sec)',e[3],'number',`oninput="edit.ex[${i}][3]=num(this.value)"`)}${field('f'+i,'Facteur charge (2 haltères = 2)',e[4],'number',`oninput="edit.ex[${i}][4]=num(this.value)||1"`)}</div>${e[1].map((v,j)=>`<div class="line">${field('ek','kg',v,'number',`step="0.25" oninput="edit.ex[${i}][1][${j}]=num(this.value)"`)}${field('er','Rép.',e[2][j],'number',`oninput="edit.ex[${i}][2][${j}]=num(this.value)"`)}${btn('−',`edit.ex[${i}][1].splice(${j},1);edit.ex[${i}][2].splice(${j},1);render()`,true)}</div>`).join('')}${btn('+ Série',`edit.ex[${i}][1].push(0);edit.ex[${i}][2].push(10);render()`)}${btn('↑',`move(${i},-1)`,true)}${btn('↓',`move(${i},1)`,true)}${btn('Supprimer exercice',`edit.ex.splice(${i},1);render()`,true)}</section>`).join('')}${btn('+ Exercice',"edit.ex.push(['Nouvel exercice',[0,0,0],[10,10,10],90,1]);render()")}${btn('Enregistrer','saveEdit()')}${edit.idx>=0?btn('Supprimer programme','deleteProgram()',true):''}${btn('Annuler',"go('Muscu')",true)}`}
+if(page==='Séance'){if(!d.current){go('Muscu');return}let c=d.current;html=`<div id="clock"><div class="line"><b>Séance <span id="elapsed"></span></b><b>Repos <span id="rest"></span></b></div>${btn('+30 s','adjustRest(30)',true)}${btn('−30 s','adjustRest(-30)',true)}${btn('Pause/reprise repos','pauseRest()',true)}${btn('Stop repos','d.current.restEnd=0;d.current.restPaused=0;save();tick()',true)}</div><h2>${esc(c.name)}</h2>${c.ex.map((e,i)=>`<section><h3>${esc(e.name)}</h3><small>Repos : ${e.rest} s</small>${e.sets.map((s,j)=>`<div class="line ${s.done?'done':''}">${field('kg','kg',s.kg,'number',`step="0.25" oninput="updateSet(${i},${j},'kg',this.value)"`)}${field('rep','Rép.',s.reps,'number',`oninput="updateSet(${i},${j},'reps',this.value)"`)}${btn(s.done?'✓':'Valider',`validate(${i},${j})`,s.done)}</div>`).join('')}${btn('+ Série',`d.current.ex[${i}].sets.push({kg:0,reps:10,done:false});save();render()`,true)}</section>`).join('')}${btn('+ Exercice libre','extraExercise()',true)}${btn('Ajouter cardio à la séance',"go('Cardio')")}${c.cardio.map(a=>`<p>${esc(a.name)} · ${a.minutes} min · ${a.kcal} kcal</p>`).join('')}<section>${intensity('mi')}${field('manual','Calories actives muscu (facultatif, montre)','')}${btn('Terminer ma séance','finish()')}${btn('Abandonner','abandon()',true)}</section>`}
+if(page==='Cardio'){html=`<h2>Sports & cardio</h2><section><label>Activité<select id="sport" onchange="sportFields()">${Object.keys(sports).map(s=>`<option>${s}</option>`).join('')}</select></label><div id="sportExtra"></div>${field('adate','Date',k,'date')}${field('amin','Durée (min)',30)}${intensity('ai')}${field('ak','Calories actives appareil/montre (facultatif)','')}${d.current?'<label><input id="attach" type="checkbox" checked style="width:auto"> Ajouter à la séance en cours</label>':''}${btn('Enregistrer activité','addActivity()')}</section>`}
+if(page==='Calendrier'){let y=month.getFullYear(),m=month.getMonth(),first=dateKey(new Date(y,m,1)),offset=(new Date(y,m,1).getDay()+6)%7;html=`<div class="line">${btn('‹','changeMonth(-1)')}<b>${month.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b>${btn('›','changeMonth(1)')}</div><section class="cal">${['L','M','M','J','V','S','D'].map(x=>`<small>${x}</small>`).join('')}${'<span></span>'.repeat(offset)}${Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>{let a=shift(first,i);return btn(String(i+1)+(d.history.some(h=>h.date===a)?' •':''),`selected='${a}';render()`,!d.history.some(h=>h.date===a))}).join('')}</section><h2>${selected}</h2>${history(selected)}<section>${field('paststeps','Pas',d.steps[selected]||0)}${btn('Enregistrer les pas','d.steps[selected]=num(val("paststeps"));save();render()')}</section>`}
+if(page==='Stats'){html=stats()}
+if(page==='Nutrition'){html=`<div class="grid">${tile('Calories',fmt(t.k)+' / '+d.kcalGoal)}${tile('Protéines',fmt(t.p)+' g')}${tile('Glucides',fmt(t.c)+' g')}${tile('Lipides',fmt(t.l)+' g')}</div><section><h2>Ajouter un aliment</h2>${field('fn','Aliment','','text')}${field('fk','Calories',0)}<div class="grid">${field('fp','Protéines (g)',0)}${field('fc','Glucides (g)',0)}${field('fl','Lipides (g)',0)}</div>${btn('Ajouter','addFood()')}<small>Renseigne les valeurs de la portion consommée.</small></section>${d.food.filter(f=>f.date===k).map(f=>`<section>${esc(f.name)} · ${f.k} kcal ${btn('Supprimer',`d.food.splice(${d.food.indexOf(f)},1);save();render()`,true)}</section>`).join('')}<section><h2>Eau : ${w.toFixed(2)} / ${d.waterGoal} L</h2>${bar(w,d.waterGoal)}${[.25,.5,1,-.25].map(x=>btn((x>0?'+':'')+x+' L',`addWater(${x})`)).join('')}</section>`}
+if(page==='Profil'){html=`<section><h2>Mes objectifs</h2>${[['weight','Poids actuel (kg)'],['goal','Poids cible'],['age','Âge'],['height','Taille (cm)'],['weekly','Objectif jours/semaine'],['min','Minimum série jours/semaine'],['stepGoal','Pas/jour'],['waterGoal','Eau L/jour'],['kcalGoal','Calories/jour'],['proteinGoal','Protéines g/jour']].map(([a,b])=>field(a,b,d[a],'number','step="any"')).join('')}${btn('Enregistrer','profile()')}<small>Les objectifs nutritionnels initiaux sont indicatifs et modifiables.</small></section><section><h2>Sauvegarde</h2>${btn('Exporter JSON','backup()')}<label>Importer une sauvegarde<input type="file" accept=".json,application/json" onchange="restore(this)"></label><small>Données sur cet appareil uniquement. Export régulier conseillé.</small></section>`} $('app').innerHTML=html;if(page==='Cardio')sportFields();tick()}
+function setSteps(){d.steps[today()]=num(val('step'));save();render()}function openEdit(i){edit=i<0?{idx:i,name:'Nouveau programme',ex:[]}:{idx:i,...structuredClone(d.programs[i])};go('Éditeur')}function move(i,n){let j=i+n;if(j>=0&&j<edit.ex.length){[edit.ex[i],edit.ex[j]]=[edit.ex[j],edit.ex[i]];render()}}function saveEdit(){if(!edit.name.trim()||!edit.ex.length)return alert('Nom et exercice requis');let p={name:edit.name,ex:edit.ex};if(edit.idx<0)d.programs.push(p);else d.programs[edit.idx]=p;save();go('Muscu')}function deleteProgram(){if(confirm('Supprimer ce programme ?')){d.programs.splice(edit.idx,1);save();go('Muscu')}}function duplicate(i){let p=structuredClone(d.programs[i]);p.name+=' (copie)';d.programs.push(p);save();render()}
+function start(i){if(d.current)return alert('Une séance est déjà en cours.');let p=d.programs[i];d.current={name:p.name,start:Date.now(),date:today(),restEnd:0,restPaused:0,cardio:[],ex:p.ex.map(e=>{let old=[...d.history].reverse().flatMap(h=>h.ex||[]).find(x=>x.name===e[0]);return {name:e[0],rest:e[3],factor:e[4],sets:e[1].map((kg,j)=>({kg:old?.sets.filter(s=>s.done)[j]?.kg??kg,reps:old?.sets.filter(s=>s.done)[j]?.reps??e[2][j],done:false}))}})};save();go('Séance')}function updateSet(i,j,key,v){d.current.ex[i].sets[j][key]=num(v);save()}function validate(i,j){let e=d.current.ex[i],s=e.sets[j];s.done=!s.done;if(s.done){d.current.restEnd=Date.now()+e.rest*1000;d.current.restPaused=0}save();render()}function adjustRest(n){let c=d.current;if(c.restPaused)c.restPaused=Math.max(0,c.restPaused+n*1000);else c.restEnd=Math.max(Date.now(),(c.restEnd||Date.now())+n*1000);save();tick()}function pauseRest(){let c=d.current;if(c.restPaused){c.restEnd=Date.now()+c.restPaused;c.restPaused=0}else{c.restPaused=Math.max(0,c.restEnd-Date.now());c.restEnd=0}save();tick()}function tick(){if(!d.current)return;let c=d.current;if($('elapsed'))$('elapsed').textContent=duration((Date.now()-c.start)/1000);if($('rest'))$('rest').textContent=duration(Math.ceil((c.restPaused||Math.max(0,c.restEnd-Date.now()))/1000));if(c.restEnd&&c.restEnd<=Date.now()){c.restEnd=0;save();try{navigator.vibrate?.(200)}catch{}}}setInterval(tick,500);function extraExercise(){let n=prompt('Nom de l’exercice');if(n){d.current.ex.push({name:n,rest:90,factor:1,sets:[{kg:0,reps:10,done:false}]});save();render()}}function abandon(){if(confirm('Abandonner la séance ?')){delete d.current;save();go('Muscu')}}function intensity(id){return `<label>Intensité<select id="${id}"><option value="0">Faible</option><option value="1" selected>Modérée</option><option value="2">Intense</option></select></label>`}function finish(){let c=d.current,card=c.cardio.reduce((a,x)=>a+x.minutes,0),elapsed=Math.max(1,Math.round((Date.now()-c.start)/60000)),min=Math.max(0,elapsed-card),manual=val('manual'),cal=manual!==''?num(manual):kcal([3.5,5,6][+val('mi')],min),volume=c.ex.reduce((a,e)=>a+e.sets.filter(s=>s.done).reduce((b,s)=>b+s.kg*s.reps*e.factor,0),0);if(!c.ex.some(e=>e.sets.some(s=>s.done))&&!card)return alert('Valide au moins une série ou ajoute du cardio.');d.history.push({name:c.name,date:c.date,minutes:min,kcal:cal,volume,ex:c.ex});d.history.push(...c.cardio);delete d.current;save();go('Accueil');alert('Séance terminée : '+(min+card)+' min · '+fmt(cal+c.cardio.reduce((a,x)=>a+x.kcal,0))+' kcal actives estimées')}
+const sports={'Tapis de course':[3,5,9],'Vélo':[4,6.8,10],'Escalier / StairMaster':[4,7,9],'Rameur':[4,7,10],'Elliptique':[4,5,9],'Air Bike':[4,7,10],'Corde à sauter':[6,9,12],'Football':[4,7,10],'Boxe':[5,7.8,12.8],'Escalade':[4,5.8,8],'Course à pied':[6,8.5,11],'Padel':[4,6,8],'Natation':[4.8,6,9.8],'Marche':[2.8,3.8,5],'Autre sport':[3,5,7]};function sportFields(){let s=val('sport');$('sportExtra').innerHTML=(s==='Autre sport'?field('custom','Nom du sport','','text'):'')+field('dist','Distance (km, facultatif)','')+(s==='Tapis de course'?field('speed','Vitesse km/h',5,'number','step="0.1"')+field('incline','Inclinaison %',0,'number','step="0.5"'):'')+(['Vélo','Escalier / StairMaster','Rameur','Elliptique','Air Bike'].includes(s)?field('level','Niveau / résistance','','text'):'')+(s==='Escalier / StairMaster'?field('floors','Étages',''):'')}
+function addActivity(){let s=val('sport'),min=num(val('amin')),date=val('adate');if(!min||!date||date>today())return alert('Durée et date valide requises');let met=sports[s][+val('ai')],dist=num(val('dist')),details=[];if(s==='Tapis de course'){let v=num(val('speed')),g=num(val('incline'))/100,m=v*1000/60;if(v>=3&&v<=6)met=(3.5+.1*m+1.8*m*g)/3.5;else if(v>=8)met=(3.5+.2*m+.9*m*g)/3.5;dist=dist||v*min/60;details.push(v+' km/h',g*100+' %')}if(dist)details.push(dist.toFixed(2)+' km');if($('level')&&val('level'))details.push('Niveau '+val('level'));if($('floors')&&val('floors'))details.push(val('floors')+' étages');let a={name:s==='Autre sport'?(val('custom')||s):s,date,minutes:min,kcal:val('ak')!==''?num(val('ak')):kcal(met,min),distance:dist,details:details.join(' · '),cardio:true};if($('attach')?.checked){a.date=d.current.date;d.current.cardio.push(a);save();go('Séance')}else{d.history.push(a);save();go('Accueil')}}
+function addFood(){if(!val('fn').trim())return alert('Nom requis');d.food.push({name:val('fn'),date:today(),k:num(val('fk')),p:num(val('fp')),c:num(val('fc')),l:num(val('fl'))});save();render()}function addWater(x){d.water[today()]=Math.max(0,(d.water[today()]||0)+x);save();render()}function changeMonth(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);render()}function profile(){let keys=['weight','goal','age','height','weekly','min','stepGoal','waterGoal','kcalGoal','proteinGoal'];let v=Object.fromEntries(keys.map(k=>[k,num(val(k))]));if(Object.values(v).some(x=>!x)||v.min>v.weekly||v.weekly>7||!Number.isInteger(v.min)||!Number.isInteger(v.weekly))return alert('Vérifie les objectifs');Object.assign(d,v);d.weights=d.weights.filter(x=>x.date!==today());d.weights.push({date:today(),weight:d.weight});save();render()}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='my-training-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function restore(el){try{let x=JSON.parse(await el.files[0].text());if(!Array.isArray(x.history)||!Array.isArray(x.programs)||!Array.isArray(x.food))throw Error();if(confirm('Remplacer les données actuelles ?')){d={...structuredClone(defaults),...x};save();go('Accueil')}}catch{alert('Fichier invalide')}}
+function graph(rows){let max=Math.max(1,...rows.map(x=>x[1]));return rows.map(([n,v])=>`<small>${esc(n)} · ${fmt(v)}</small>${bar(v,max)}`).join('')}function stats(){let k=today(),wk=monday(k),month=k.slice(0,7),names=[...new Set(d.history.flatMap(h=>(h.ex||[]).map(e=>e.name)))];if(!names.includes(exerciseFilter))exerciseFilter=names[0]||'';let rows=d.history.flatMap(h=>(h.ex||[]).filter(e=>e.name===exerciseFilter).map(e=>({date:h.date,sets:e.sets.filter(s=>s.done),factor:e.factor}))).filter(e=>e.sets.length).sort((a,b)=>a.date.localeCompare(b.date));let best=0,run=0;if(d.history.length){let first=monday(d.history.map(h=>h.date).sort()[0]);for(let a=first;a<=wk;a=shift(a,7)){if(days(a)>=d.min){run++;best=Math.max(best,run)}else run=0}}let card=d.history.filter(h=>h.cardio),weekly=d.history.filter(h=>h.date>=wk&&h.date<=shift(wk,6)),monthly=d.history.filter(h=>h.date.startsWith(month));let n=d.history.length;return `<h2>Progression</h2><div class="grid">${tile('Jours cette semaine',days(wk))}${tile('Jours ce mois',new Set(monthly.map(h=>h.date)).size)}${tile('Meilleure série',best+' sem.')}${tile('Activités',n)}${tile('Cardio semaine',fmt(weekly.filter(h=>h.cardio).reduce((a,h)=>a+h.minutes,0))+' min')}${tile('Distance cardio',card.reduce((a,h)=>a+(h.distance||0),0).toFixed(1)+' km')}</div><section><h3>Pas – 7 derniers jours</h3>${graph(Array.from({length:7},(_,i)=>{let a=shift(k,i-6);return [a,d.steps[a]||0]}))}<p>Moyenne : ${fmt(Array.from({length:7},(_,i)=>d.steps[shift(k,i-6)]||0).reduce((a,b)=>a+b,0)/7)} pas/jour</p></section><section><h3>Performances musculation</h3><select onchange="exerciseFilter=this.value;render()">${names.map(n=>`<option ${n===exerciseFilter?'selected':''}>${esc(n)}</option>`).join('')}</select>${rows.length?`<p>Record : ${Math.max(...rows.flatMap(r=>r.sets.map(s=>s.kg)))} kg</p>${graph(rows.map(r=>[r.date,Math.max(...r.sets.map(s=>s.kg))]))}<table><tr><th>Date</th><th>Séries kg × rép.</th><th>Volume</th></tr>${rows.map(r=>`<tr><td>${r.date}</td><td>${r.sets.map(s=>s.kg+'×'+s.reps).join(' / ')}</td><td>${fmt(r.sets.reduce((a,s)=>a+s.kg*s.reps*r.factor,0))}</td></tr>`).join('')}</table>`:'Aucune donnée'}</section><section><h3>Historique cardio</h3>${card.map(h=>`<p>${h.date} · ${esc(h.name)} · ${h.minutes} min · ${h.kcal} kcal · ${esc(h.details)}</p>`).join('')||'Aucune donnée'}</section><section><h3>Poids : ${d.weight} → ${d.goal} kg</h3>${graph(d.weights.map(w=>[w.date,w.weight]))}</section><section><h3>🏆 Récompenses</h3>${[1,10,50,100].map(x=>`<p>${n>=x?'🏆':'🔒'} ${x} activité(s)</p>`).join('')}<p>${best>=4?'🏆':'🔒'} 4 semaines consécutives</p><p>${d.weight<=d.goal?'🏆':'🔒'} Objectif poids</p></section>`}render();
+</script></body></html>
